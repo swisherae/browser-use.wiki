@@ -3,51 +3,7 @@ When I first ran browser-use, every run failed at the step where the agent asks 
 Design means deciding what the software should do about those findings and which class is responsible for it. browser-use's authors made two decisions I can point to. First, each provider's adapter converts that provider's own errors into one shared ModelProviderError with a status_code ([browser_use/llm/exceptions.py](vscode-webview://0f91jbjbeug8e6je90ri2aaaf194lioiktp86hejhal2msrs3aeq/browser_use/llm/exceptions.py#L5)), so the Agent never needs to know which provider it's talking to. Second, the Agent handles recovery. _try_switch_to_fallback_llm in [browser_use/agent/service.py](vscode-webview://0f91jbjbeug8e6je90ri2aaaf194lioiktp86hejhal2msrs3aeq/browser_use/agent/service.py#L1983) switches to an optional backup model, fallback_llm, when the status code is in {401, 402, 429, 500, 502, 503, 504}, and keeps using it for the rest of the run. The design decision I would make is to put the two kinds of failure from my analysis into the error class itself, as an is_transient property on ModelProviderError. The error object already holds the status code, so by the GRASP Information Expert principle it is the right object to know whether that code is temporary. The Agent would then retry the same model only on 429 and 5xx errors, and would switch to the backup or stop immediately on 401 through 404. Working through that decision also exposed a bug. DeepSeek's adapter creates the error as ModelProviderError(str(e), model=self.name) without passing the real status code ([browser_use/llm/deepseek/chat.py:201](vscode-webview://0f91jbjbeug8e6je90ri2aaaf194lioiktp86hejhal2msrs3aeq/browser_use/llm/deepseek/chat.py#L201)). So the 402 I received reached the Agent as the default 502, and no rule based on the status code could have classified it correctly.
 
 
-classDiagram
-    class User {
-        name
-    }
-    class Task {
-        instructions
-        status
-    }
-    class AIModel {
-        provider
-        name
-        canSeeScreenshots
-    }
-    class Step {
-        number
-        evaluation
-        nextGoal
-    }
-    class Action {
-        kind
-        textEntered
-    }
-    class WebPage {
-        url
-        title
-    }
-    class PageElement {
-        kind
-        label
-    }
-    class Answer {
-        text
-        succeeded
-    }
-
-    User "1" -- "0..*" Task : requests
-    Task "0..*" -- "1" AIModel : primary model
-    Task "0..*" -- "0..1" AIModel : backup model
-    Task "1" -- "1..*" Step : carried out in
-    Step "1" -- "1..*" Action : performs
-    Step "0..*" -- "1" WebPage : looks at
-    WebPage "1" -- "0..*" PageElement : contains
-    Action "0..*" -- "0..1" PageElement : targets
-    Task "1" -- "0..1" Answer : produces
-
+<img width="500" height="707" alt="image" src="https://github.com/user-attachments/assets/8b33334e-4f36-4e5f-8fea-f273b9974cfd" />
 
 
 | Domain concept | Where it lives in the code | How close is the match? |

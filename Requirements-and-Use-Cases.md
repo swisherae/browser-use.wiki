@@ -1,23 +1,17 @@
 ## Requirements (FURPS+)
 * Functional: System shall take a task written in English, carry it out in a real browser then return a final answer.
-* Usability: human factors, help and documentation, accessibility. Provides error message if something is set up wrong. The error message shall diagnose 
+* Usability: Provides error message if something is set up wrong. The error message shall diagnose 
 what the problem is and how to fix the problem. 
-* Reliability: how often it fails, how it recovers, how predictable it is. Failing AI providers don’t hang. The agent retries a set number of times if there are consecutive failures 
-* Performance: response time, throughput, availability, resource use. No step will run forever, each task has a time limit. 
-* Supportability: maintainability, configurability, adaptability, internationalization. It is possible to add new AI providers without changing the Agent. 
-* The plus: everything else, such as implementation constraints, interfaces to external systems, packaging, and licensing.
+* Reliability: Failing AI providers don’t hang. The agent retries a set number of times if there are consecutive failures 
+* Performance: No step will run forever, each task has a time limit. 
+* Supportability: It is possible to add new AI providers without changing the Agent. 
+* 
 
 ## Actors 
-• Primary actor: has the goal that the use case fulfills. Usually a person using the system. 
-• A developer writes a short python script giving the agent a task in English and wants the 
-answer back. In my project this is me. 
-• Supporting actor: provides a service to the system. Often another system, such as a database 
-server, an authentication provider, a payment service, or a third-party API. 
-• The supporting actor is the AI agent which in my case is the google gemini API 
-• Offstage actor: cares about the system’s behavior but never touches it directly. For example a 
-regulator, an auditor, or an administrator who reviews reports afterward. 
-• One possible offstage actor is a manager viewing the saved run history of the Agent.  They 
-may never use the agent but can see the input and output of the AI interactions. 
+* Primary actor: A developer writes a short python script giving the agent a task in English and wants the answer back. In my project this is me. 
+* Supporting actor: Often another system, such as a database 
+server, an authentication provider, a payment service, or a third-party API.  The supporting actor is the AI agent which in my case is the google gemini API 
+* Offstage actor: One possible offstage actor is a manager viewing the saved run history of the Agent. They may never use the agent but can see the input and output of the AI interactions. 
 
 ## Brief Use Cases
 **Collect data:**  

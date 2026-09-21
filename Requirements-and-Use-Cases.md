@@ -1,5 +1,5 @@
 ## Requirements (FURPS+)
-* Functional: features and capabilities. What the system does. System shall take a task written in English, carry it out in a real browser then return a final answer.
+* Functional: System shall take a task written in English, carry it out in a real browser then return a final answer.
 * Usability: human factors, help and documentation, accessibility. Provides error message if something is set up wrong. The error message shall diagnose 
 what the problem is and how to fix the problem. 
 * Reliability: how often it fails, how it recovers, how predictable it is. Failing AI providers don’t hang. The agent retries a set number of times if there are consecutive failures 

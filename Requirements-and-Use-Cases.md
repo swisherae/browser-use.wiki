@@ -1,19 +1,11 @@
 ## Requirements (FURPS+)
-Functional: features and capabilities. What the system does. 
-• System shall take a task written in English, carry it out in a real browser then return a final 
-answer.   
-• Usability: human factors, help and documentation, accessibility. 
-• Provides error message if something is set up wrong. The error message shall diagnose 
+* Functional: features and capabilities. What the system does. System shall take a task written in English, carry it out in a real browser then return a final answer.
+* Usability: human factors, help and documentation, accessibility. Provides error message if something is set up wrong. The error message shall diagnose 
 what the problem is and how to fix the problem. 
-• Reliability: how often it fails, how it recovers, how predictable it is. 
-• Failing AI providers don’t hang. The agent retries a set number of times if there are 
-consecutive failures 
-• Performance: response time, throughput, availability, resource use. 
-• No step will run forever, each task has a time limit. 
-• Supportability: maintainability, configurability, adaptability, internationalization. 
-• It is possible to add new AI providers without changing the Agent. 
-• The plus: everything else, such as implementation constraints, interfaces to external systems, 
-packaging, and licensing.
+* Reliability: how often it fails, how it recovers, how predictable it is. Failing AI providers don’t hang. The agent retries a set number of times if there are consecutive failures 
+* Performance: response time, throughput, availability, resource use. No step will run forever, each task has a time limit. 
+* Supportability: maintainability, configurability, adaptability, internationalization. It is possible to add new AI providers without changing the Agent. 
+* The plus: everything else, such as implementation constraints, interfaces to external systems, packaging, and licensing.
 
 ## Actors 
 • Primary actor: has the goal that the use case fulfills. Usually a person using the system. 

@@ -34,7 +34,7 @@ _Implementation:_
 examples/getting_started/02_form_filling.py.  The input and click actions in 
 browser_use/tools/service.py send TypeTextEvent or ClickElementEvent for each field. 
 
-Looking up information online: 
+**Looking up information online:** 
 Developer may task the agent in English such as “Go to Wikipedia and search for ‘unified 
 process’ and tell me the first sentence”. The system will then open up chrome, read the current page, and ask the AI model what to do next.  Following the models decisions, it goes to Wikipedia, types in the search term at the search box, submits it. After this the agent reads off the opening sentence and marks the task as done. The system prints the answer and closes the browser.   
 _Implemented in: _

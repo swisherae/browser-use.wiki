@@ -20,7 +20,7 @@ a set format. The system opens the site and has the AI model pull those items ou
 content. It lays them out as "Quote 1: … – Author: … – Tags: …" and returns the finished list as its 
 final answer. 
 
-Implemented in:
+_Implemented in:_
 examples/getting_started/03_data_extraction.py. The extract action (line 1063 of 
 browser_use/tools/service.py) sends the page content and the request to the AI model, and 
 done returns the formatted list. 

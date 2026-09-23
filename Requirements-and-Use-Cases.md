@@ -5,7 +5,6 @@ what the problem is and how to fix the problem.
 * Reliability: Failing AI providers don’t hang. The agent retries a set number of times if there are consecutive failures 
 * Performance: No step will run forever, each task has a time limit. 
 * Supportability: It is possible to add new AI providers without changing the Agent. 
-* 
 
 ## Actors 
 * Primary actor: A developer writes a short python script giving the agent a task in English and wants the answer back. In my project this is me. 
@@ -21,6 +20,7 @@ content. It lays them out as "Quote 1: … – Author: … – Tags: …" and re
 final answer. 
 
 _Implemented in:_
+
 examples/getting_started/03_data_extraction.py. The extract action (line 1063 of 
 browser_use/tools/service.py) sends the page content and the request to the AI model, and 
 done returns the formatted list. 
@@ -29,7 +29,8 @@ done returns the formatted list.
 **Submit Web Form:**
 The developer gives the system details to enter such as customer name, telephone, pizza size, toppings, delivery time, and a comment.  They ask it to submit the order form and report the website’s response.  The system opens the page, identifies which field is which, types each value into the correlated box.  It fills it out then clicks the submit button and returns the confirmation data the website sends back. 
 
-Implementation: 
+_Implementation:_ 
+
 examples/getting_started/02_form_filling.py.  The input and click actions in 
 browser_use/tools/service.py send TypeTextEvent or ClickElementEvent for each field. 
 

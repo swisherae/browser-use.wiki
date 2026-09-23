@@ -26,7 +26,7 @@ browser_use/tools/service.py) sends the page content and the request to the AI m
 done returns the formatted list. 
 
 
-**Submit Web Form: **
+**Submit Web Form:**
 The developer gives the system details to enter such as customer name, telephone, pizza size, toppings, delivery time, and a comment.  They ask it to submit the order form and report the website’s response.  The system opens the page, identifies which field is which, types each value into the correlated box.  It fills it out then clicks the submit button and returns the confirmation data the website sends back. 
 
 Implementation: 

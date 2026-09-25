@@ -276,3 +276,21 @@ Postconditions:
 | `setSiteRule(pattern, kind)` | Collect Data preconditions: the site must be on the approved list | Contract 3 |
 | `setAnswerFormat(answerFormat)` | Collect Data 1a: the developer supplies a schema | - |
 
+# AI Use Log: Assignment 2
+
+**Tool:** Claude Code in VS Code, running Claude Sonnet 5 and Claude Opus 5.
+**When:** September 2026, over several sessions ending September 11.
+
+## What the AI did, by part
+| Part | What I asked for | What the AI did |
+   ...one row per part of the assignment...
+
+## What I did myself
+   ...bullets: keys I set up, runs I did, decisions I made, text I wrote...
+
+## Mistakes the AI made, and how they were caught
+   ...bullets: each wrong claim and what corrected it...
+
+## Files the AI created or changed
+   ...bullets, split into changed / created / kept local...
+

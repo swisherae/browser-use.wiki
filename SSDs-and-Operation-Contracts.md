@@ -1,5 +1,5 @@
 
-### Noun analysis
+# Noun analysis
 
 | Noun phrase | Found in | Decision | Why |
 |---|---|---|---|
@@ -140,3 +140,59 @@ classDiagram
 ### What changed, and why
 
 The model went from 8 classes to 16, and every addition came from a noun the use cases actually use. The biggest change is that "the page" split into three: `WebPage` is the live page with its address, `Website` is the site it belongs to (so `SiteRule` has something to apply to), and `PageSnapshot` is what the model is shown at one step. My verification runs forced that split. The captured text and the `Screenshot` carry different information, since the page text showed `<secret>customer_email</secret>` while the screenshot showed the real address, so a screenshot has to be its own class rather than a detail of the page. `Secret`, `ProviderAccount`, `Form`, `SiteRule` and `Reviewer` come from the preconditions and stakeholder lists I had written but never modeled, and `Task` picked up `stepLimit` and `answerFormat` from extensions 7b and 1a. `User` became `Developer` to match the primary actor in all three use cases. I left out the agent itself, Chrome, tabs and the run history: the first is the system being designed, the next two are the software it drives, and the history is just the `Task` with its steps and answer.
+
+## Part 2: System Sequence Diagrams
+
+The system is one black box in every diagram, the Developer is the only actor, and every event is named
+as an operation with parameters taken from the domain model. Return values use dashed arrows.
+
+### SSD 1: Look Up Information Online
+
+```mermaid
+sequenceDiagram
+    actor D as Developer
+    participant S as :BrowserUseSystem
+    D->>S: createTask(instructions, primaryModel, backupModel)
+    S-->>D: task status
+    D->>S: runTask(stepLimit)
+    S-->>D: task status
+    D->>S: getAnswer()
+    S-->>D: answer text, succeeded
+```
+
+### SSD 2: Submit Web Form
+
+```mermaid
+sequenceDiagram
+    actor D as Developer
+    participant S as :BrowserUseSystem
+    loop for each secret the form needs
+        D->>S: supplySecret(name, value)
+        S-->>D: placeholder
+    end
+    D->>S: createTask(instructions, primaryModel, backupModel)
+    S-->>D: task status
+    D->>S: runTask(stepLimit)
+    S-->>D: task status
+    D->>S: getAnswer()
+    S-->>D: answer text, succeeded
+```
+
+### SSD 3: Collect Data From Website
+
+```mermaid
+sequenceDiagram
+    actor D as Developer
+    participant S as :BrowserUseSystem
+    loop for each approved site
+        D->>S: setSiteRule(pattern, kind)
+    end
+    D->>S: setAnswerFormat(answerFormat)
+    D->>S: createTask(instructions, primaryModel, backupModel)
+    S-->>D: task status
+    D->>S: runTask(stepLimit)
+    S-->>D: task status
+    D->>S: getAnswer()
+    S-->>D: answer text, succeeded
+```
+

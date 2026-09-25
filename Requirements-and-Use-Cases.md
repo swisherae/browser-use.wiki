@@ -57,8 +57,8 @@ Success Guarantee: The agent's history records every step, final_result() return
   the answer, and the browser is closed.
 Main Success Scenario:
   1. Developer runs a script that creates an Agent with a question in plain English
-     ("Search Google for 'what is browser automation' and tell me the top 3 results")
-     and calls run().
+     ("Search for 'what is browser automation' and tell me the top 3 results") and
+     calls run().
   2. System starts Chrome and connects to it.
   3. System captures the current page: a numbered list of every element it can click
      or type into, plus a screenshot.
@@ -66,8 +66,8 @@ Main Success Scenario:
      the AI model.
   5. AI model replies with an evaluation of the previous step, a memory note, a next
      goal, and up to five actions.
-  6. System performs the actions in the browser (going to Google, typing the query,
-     pressing Enter) and records each result.
+  6. System performs the actions in the browser, such as a web search with the
+     search action (DuckDuckGo by default), and records each result.
   7. Steps 3-6 repeat until the answer is on the page.
   8. AI model calls the done action with the answer and marks the task successful.
   9. System closes the browser and returns the history; the script prints
@@ -86,6 +86,11 @@ Extensions:
          try with only the done action available.
       3. That try also fails, so System stops and final_result() returns None.
          (Seen in my DeepSeek 402 run: "Stopping due to 5 consecutive failures.")
+  6a. The search engine shows a CAPTCHA:
+      1. AI model switches to another search engine.
+      2. When every engine is blocked, the run reaches its step limit and the model
+         calls done with success set to false. (Seen with a hidden browser: Google,
+         then DuckDuckGo, then Bing were all blocked.)
   7a. The agent keeps repeating actions, or pages stop changing:
       1. System adds a warning to the model's context. (Seen in my logs as
          "Loop detection nudge injected.")
@@ -100,6 +105,7 @@ Implemented in:
     retry (lines 1974-1980); _try_switch_to_fallback_llm (line 1983);
     _force_done_after_failure (line 1580); _inject_loop_detection_nudge (line 1496);
     step-budget warning (lines 1552-1572); start-URL shortcut (line 462)
+  - search action default engine, browser_use/tools/views.py (line 52)
   - DOMWatchdog.on_BrowserStateRequestEvent,
     browser_use/browser/watchdogs/dom_watchdog.py (line 244)
   - MessageManager, browser_use/agent/message_manager/service.py

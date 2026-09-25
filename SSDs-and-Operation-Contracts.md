@@ -315,8 +315,56 @@ Postconditions:
 
 
 ## Mistakes the AI made, and how they were caught
-   ...bullets: each wrong claim and what corrected it...
+
+- **It invented a class name.** My outcome analysis said page elements were represented by
+  `DOMElementNode`. No such class exists; the real one is `EnhancedDOMTreeNode` in
+  `browser_use/dom/views.py`. Caught when the AI went to look up line numbers for the
+  representational gap table and couldn't find the class it had named earlier.
+- **It overstated what CI does.** It claimed a failing test blocks a merge. Checking the workflow
+  files showed only that `test.yaml` and `lint.yml` run on every pull request. Whether a failure
+  blocks merging is a GitHub branch-protection setting that isn't visible in the repository.
+- **It got the security check backwards.** It said `SecurityWatchdog` blocks a disallowed site
+  before the page loads. I tested it with `allowed_domains=['example.com']`, and the page began
+  loading first; the tab was then switched to `about:blank`, with the "before navigation" warning
+  logging last. The site stays blocked, but the request still reaches it.
+- **It described a step the system doesn't take.** My Collect Data use case said the agent uses the
+  `extract` action. Running it showed the agent read the quotes straight off the captured page and
+  finished in two steps, never calling `extract`. It moved to an extension instead.
+- **It recommended a model that didn't work.** `gemini-flash-latest` resolved to an overloaded
+  model that returned `503`, then `429` after five requests in a minute. Earlier it had switched my
+  script to `ChatDeepSeek` without checking that the class never reads `DEEPSEEK_API_KEY`, which
+  produced an error telling me to set `OPENAI_API_KEY` instead.
+- **It cited the wrong `done` action.** Line 2006 is the schema version of `done`; the plain one is
+  at 2043. Caught while re-reading the file to write the contracts.
+- **Its line numbers went stale.** After I merged 123 upstream commits, three citations had moved
+  (`EnhancedDOMTreeNode`, `final_result`, `_force_done_after_failure`). Caught by re-checking every
+  citation against the current checkout before publishing the page.
+- **It assumed a fixed shape for a run.** Its first draft of the Submit Web Form scenario fixed how
+  many actions happen per step. Two live runs grouped them differently, four steps once and five
+  the other time, so the scenario had to stop depending on the grouping.
+
 
 ## Files the AI created or changed
-   ...bullets, split into changed / created / kept local...
+
+**Created for this assignment** (all committed in `A2b: Add SSDs and operation contracts`):
+- `docs/ssds.md` — the three system sequence diagrams
+- `docs/contracts.md` — the three operation contracts
+- `docs/wiki-ssds-and-contracts.md` — the assembled wiki page, 280 lines
+- `docs/ssd-1-look-up.png`, `docs/ssd-2-submit-form.png`, `docs/ssd-3-collect-data.png`
+- `docs/domain-model.png` and `docs/domain-model.svg` — re-rendered for the 16-class model
+
+**Changed for this assignment:**
+- `docs/domain-model.md` — rewritten from 8 classes to 16
+
+**Created for earlier assignments:**
+- `docs/build-notes.md`, `docs/ai-use-log.md`
+- `docs/demo-backup.gif` — a recording of a successful run, kept local only because `.gitignore`
+  excludes `*.gif`
+
+**Changed earlier:**
+- `examples/getting_started/01_basic_search.py` — switched to Gemini with a backup model, takes a
+  task from the command line, prints the final answer (committed in the `A2` commit)
+- `examples/getting_started/04_multi_step_task.py` — the same Gemini switch, still uncommitted
+
+**Not the AI's work:** `agent.py` in the repository root is mine, and it remains untracked.
 

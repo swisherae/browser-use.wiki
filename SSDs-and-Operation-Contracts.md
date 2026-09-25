@@ -276,7 +276,7 @@ Postconditions:
 | `setSiteRule(pattern, kind)` | Collect Data preconditions: the site must be on the approved list | Contract 3 |
 | `setAnswerFormat(answerFormat)` | Collect Data 1a: the developer supplies a schema | - |
 
-# AI Use Log: Assignment 2
+# AI Use Log
 
 **Tool:** Claude Code in VS Code, running Claude Sonnet 5 and Claude Opus 5.
 **When:** September 2026, over several sessions ending September 11.

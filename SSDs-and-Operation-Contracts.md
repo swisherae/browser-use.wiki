@@ -292,7 +292,27 @@ Postconditions:
 
 
 ## What I did myself
-   ...bullets: keys I set up, runs I did, decisions I made, text I wrote...
+
+- Chose the three use cases to model and decided which ones were worth writing up as
+  fully-dressed, along with which outcomes my project supports best and worst.
+- Set up every API key myself (Google AI Studio, DeepSeek, browser-use Cloud) and managed `.env`,
+  including commenting keys in and out while testing providers. The keys were never shared or
+  committed.
+- Ran the agent myself and brought the error output back for diagnosis, which is where the `403`,
+  `402`, `429` and `404` failures in my build notes came from.
+- Wrote my own first pass at how events move between the layers, which the AI then corrected.
+- Created and edited every wiki page: Home, Project Outcome Analysis, Requirements and Use Cases,
+  Build Demo Applied Analysis, and SSDs and Operation Contracts. I decided what belonged on which
+  page and pasted the content in myself.
+- Took and added the three fork-verification screenshots, and made the use case diagram image.
+- Handled all the git work: created the `Build_notes` branch, synced my fork with upstream,
+  merged `main` into my branch, committed `A2b: Add SSDs and operation contracts`, and pushed
+  `/docs` to `main`.
+- Checked the pull request I had opened against the upstream project before creating it, and
+  closed it once I understood it would have sent my coursework to the maintainers.
+- Reviewed each draft the AI produced and rejected or reworked the parts that didn't match what I
+  wanted on the page.
+
 
 ## Mistakes the AI made, and how they were caught
    ...bullets: each wrong claim and what corrected it...

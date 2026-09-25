@@ -283,7 +283,13 @@ Postconditions:
 
 ## What the AI did, by part
 | Part | What I asked for | What the AI did |
-   ...one row per part of the assignment...
+|---|---|---|
+| Part 1: Domain model | List the nouns in my three use cases and update the model | Classified 42 noun phrases as conceptual class, attribute or neither, with a reason for each. Rewrote the model from 8 classes to 16, adding `Secret`, `ProviderAccount`, `Form`, `SiteRule`, `Website`, `PageSnapshot` and `Screenshot`, and renaming `User` to `Developer`. Wrote `docs/domain-model.md` and rendered the PNG and SVG. |
+| Part 2: SSDs | One SSD per fully-dressed use case | Wrote three sequence diagrams to `docs/ssds.md` with the Developer as the only actor and the system as one box, named every event as an operation with parameters from the domain model, added dashed returns and loop boxes, and rendered all three to PNGs to confirm the syntax parses. |
+| Part 3: Contracts | A contract for one event from each SSD | Wrote `createTask`, `runTask` and `setSiteRule` to `docs/contracts.md`, each with Operation, Cross-references, Preconditions and Postconditions. Kept every postcondition in the three allowed forms and used only class and attribute names that exist in my model. Built a table mapping each SSD event to its use case step and contract. |
+| Supporting work | Keep the pieces consistent and check my repo | Assembled the full wiki page from the source files so they can't drift apart, re-verified every code line number after my upstream merge and corrected three that had shifted, audited my wiki against all three assignment sheets, and advised on the commit and push. |
+
+
 
 ## What I did myself
    ...bullets: keys I set up, runs I did, decisions I made, text I wrote...

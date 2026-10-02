@@ -242,3 +242,63 @@ pulls in the entire session module, which is why testing a watchdog means constr
 `BrowserSession` first. And the direction is backwards from the design intent: watchdogs are meant
 to observe the session through events, yet `BaseWatchdog` has a load-time dependency on the very
 thing it observes.
+
+## Part 5: GRASP in Your Project
+
+### Applied well 1 — Polymorphism and Protected Variations: `BaseChatModel`
+
+```python
+# browser_use/llm/base.py:33
+class BaseChatModel(Protocol):
+    model: str
+
+    @property
+    def provider(self) -> str: ...
+
+    async def ainvoke(self, messages: list[BaseMessage], output_format: type[T], **kwargs) -> ChatInvokeCompletion[T]: ...
+```
+
+Fourteen provider packages under `browser_use/llm/` implement this one interface, and `Agent` calls
+`self.llm.ainvoke(...)` without ever branching on which company answered. The variation point,
+"whose API are we talking to," sits behind a stable interface, so adding OrcaRouter in PR #5451
+meant adding a folder and changing nothing in `agent/`. I exercised this myself while getting the
+project running, switching from browser-use's own service to DeepSeek to Gemini by changing one line.
+
+### Applied well 2 — Indirection and Low Coupling: the event bus between `Tools` and the watchdogs
+
+```python
+# browser_use/tools/service.py:731
+event = browser_session.event_bus.dispatch(ClickElementEvent(node=node))
+click_metadata = await event.event_result(raise_if_any=True, raise_if_none=False)
+```
+
+```python
+# browser_use/browser/watchdogs/default_action_watchdog.py:337
+async def on_ClickElementEvent(self, event: ClickElementEvent) -> dict | None:
+    """Handle click request with CDP. Automatically waits for file downloads if triggered."""
+```
+
+The action layer never names the class that performs the click. The bus sits between them and
+matches them on the event's name, which is Indirection producing Low Coupling. The payoff is
+concrete: another subscriber to `ClickElementEvent`, say click logging, can be added without editing
+either file.
+
+### Violated — Information Expert: `Agent` decides what a model can do
+
+```python
+# browser_use/agent/service.py:474
+# TODO: move this logic to the LLMs
+# Handle users trying to use use_vision=True with DeepSeek models
+if 'deepseek' in self.llm.model.lower():
+    self.logger.warning('DeepSeek models do not support use_vision=True yet. Setting use_vision=False for now...')
+    self.settings.use_vision = False
+```
+
+Whether a model can read screenshots is a fact about the model, so the model class should own it.
+Instead `Agent` substring-matches the model's name, and the project's own comment on line 474 agrees
+that this belongs in the LLMs. The consequences are concrete: every new text-only model needs an
+edit to `Agent`; a model missing from the list gets sent screenshots it cannot use; and the match is
+wrong in the other direction too, since a future DeepSeek model that *can* see images would still
+have screenshots switched off because its name contains "deepseek". My domain model already treats
+this as a property of the model, `AIModel.canSeeScreenshots`, which is exactly where the code should
+put it.

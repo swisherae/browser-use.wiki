@@ -110,4 +110,103 @@ flowchart TD
   and on the provider APIs, which is what makes swapping providers cheap.
 - **Source:** `docs/architecture.md`, rendered copy at `docs/architecture.png`.
 
+## Part 3: Interaction Diagrams
 
+Both diagrams are object-level. Every participant is a real class, listed with the file and line
+where it's defined, so each one can be opened on request.
+
+### 3.1 Inside `runTask(stepLimit)` — one agent step
+
+This opens up the `runTask(stepLimit)` system event from SSD 2 on the
+[SSDs and Operation Contracts](SSDs-and-Operation-Contracts) page, where the whole system was a
+single box.
+
+| Participant | Defined at |
+|---|---|
+| `Agent` | `browser_use/agent/service.py:2503` |
+| `BrowserSession` | `browser_use/browser/session.py:1595` |
+| `DOMWatchdog` | `browser_use/browser/watchdogs/dom_watchdog.py:244` |
+| `DomService` | `browser_use/dom/service.py:703` |
+| `MessageManager` | `browser_use/agent/message_manager/service.py:424` |
+| `ChatGoogle` | `browser_use/llm/google/chat.py` |
+| `Tools` | `browser_use/tools/service.py:2178` |
+| `DefaultActionWatchdog` | `browser_use/browser/watchdogs/default_action_watchdog.py:337` |
+
+```mermaid
+sequenceDiagram
+    participant AG as :Agent
+    participant BS as :BrowserSession
+    participant DW as :DOMWatchdog
+    participant DS as :DomService
+    participant MM as :MessageManager
+    participant LLM as :ChatGoogle
+    participant TO as :Tools
+    participant AW as :DefaultActionWatchdog
+
+    loop until done, or stepLimit reached
+        AG->>BS: get_browser_state_summary()
+        BS->>DW: on_BrowserStateRequestEvent(event)
+        DW->>DS: get_dom_tree()
+        DS-->>DW: EnhancedDOMTreeNode tree
+        DW-->>BS: BrowserStateSummary
+        BS-->>AG: BrowserStateSummary
+        AG->>MM: create_state_messages(state, history)
+        MM-->>AG: list[BaseMessage]
+        AG->>LLM: ainvoke(messages, AgentOutput)
+        LLM-->>AG: AgentOutput(evaluation, next_goal, actions)
+        AG->>TO: act(action, browser_session)
+        TO->>AW: ClickElementEvent(node) via event bus
+        AW-->>TO: click metadata
+        TO-->>AG: ActionResult
+    end
+    AG-->>AG: AgentHistoryList.final_result()
+```
+
+The loop is the agent's step cycle: capture the page, ask the model, carry out the actions, repeat.
+`Tools` reaches `DefaultActionWatchdog` only through the event bus, which is the Indirection
+discussed in Part 5.
+
+### 3.2 Inside the `navigate(url)` action — the security check
+
+A different operation: opening a page, and what happens when the site isn't on the approved list.
+
+| Participant | Defined at |
+|---|---|
+| `Tools` | `browser_use/tools/service.py:507` |
+| `EventBus` | `bubus` package |
+| `BrowserSession` | `browser_use/browser/session.py:905` |
+| `SecurityWatchdog` | `browser_use/browser/watchdogs/security_watchdog.py:35` |
+
+```mermaid
+sequenceDiagram
+    participant TO as :Tools
+    participant EB as :EventBus
+    participant BS as :BrowserSession
+    participant SW as :SecurityWatchdog
+
+    TO->>EB: dispatch(NavigateToUrlEvent(url))
+    EB->>BS: on_NavigateToUrlEvent(event)
+    BS-->>EB: page load started
+    EB->>SW: on_NavigateToUrlEvent(event)
+    SW->>SW: _is_url_allowed(url)
+    alt url matches a SiteRule
+        SW-->>EB: no objection
+        EB-->>TO: event_result() returns
+        TO-->>TO: ActionResult(extracted_content="navigated")
+    else url is not allowed
+        SW->>EB: dispatch(BrowserErrorEvent(NavigationBlocked))
+        SW->>BS: Page.navigate(about:blank)
+        SW-->>EB: raise ValueError("blocked by security policy")
+        EB-->>TO: event_result() re-raises
+        TO-->>TO: ActionResult(error="Navigation failed: ... blocked by security policy")
+    end
+```
+
+> **Finding:** `BrowserSession.on_NavigateToUrlEvent` runs *before*
+> `SecurityWatchdog.on_NavigateToUrlEvent`, so the page starts loading before the check runs. I
+> confirmed this with `allowed_domains=['example.com']`: the tab was switched to `about:blank`
+> after the fact, and the blocked site still received the request. The site stays blocked, but
+> anything in the URL has already left the machine.
+
+**Source:** `docs/interaction-diagrams.md`, with rendered copies at `docs/interaction-1-runtask.png`
+and `docs/interaction-2-navigate.png`.

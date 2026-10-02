@@ -210,3 +210,35 @@ sequenceDiagram
 
 **Source:** `docs/interaction-diagrams.md`, with rendered copies at `docs/interaction-1-runtask.png`
 and `docs/interaction-2-navigate.png`.
+
+## Part 4: One Architectural Concern
+
+**A circular dependency between `BrowserSession` and the watchdogs, hidden by deferred imports.**
+
+Every watchdog depends on the session, declared at module level:
+
+```python
+# browser_use/browser/watchdog_base.py:12
+from browser_use.browser.session import BrowserSession
+```
+
+The session depends on the watchdogs right back, but it cannot say so at the top of the file without
+a circular import at load time. So all 15 imports sit inside a method body instead:
+
+```python
+# browser_use/browser/session.py:1688
+async def attach_all_watchdogs(self) -> None:
+    """Initialize and attach all watchdogs with explicit handler registration."""
+    ...
+    from browser_use.browser.watchdogs.aboutblank_watchdog import AboutBlankWatchdog
+    from browser_use.browser.watchdogs.captcha_watchdog import CaptchaWatchdog
+    ...
+```
+
+**What it costs.** The browser layer's real dependency structure can no longer be read from the
+imports at the top of `session.py`, so both a human and any static analysis tool get a false picture
+of what depends on what. Neither side can be used alone, because the base class for every watchdog
+pulls in the entire session module, which is why testing a watchdog means constructing a
+`BrowserSession` first. And the direction is backwards from the design intent: watchdogs are meant
+to observe the session through events, yet `BaseWatchdog` has a load-time dependency on the very
+thing it observes.

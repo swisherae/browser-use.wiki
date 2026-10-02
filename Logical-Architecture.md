@@ -243,7 +243,7 @@ pulls in the entire session module, which is why testing a watchdog means constr
 to observe the session through events, yet `BaseWatchdog` has a load-time dependency on the very
 thing it observes.
 
-## Part 5: GRASP in Your Project
+## Part 5: GRASP
 
 ### Applied well 1 — Polymorphism and Protected Variations: `BaseChatModel`
 

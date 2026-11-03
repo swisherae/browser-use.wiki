@@ -467,3 +467,97 @@ is not effort but blast radius: it touches the release pipeline, so a mistake bl
 it should be rehearsed against TestPyPI first. In return, every user can verify that the wheel on
 PyPI was built from a specific commit in this repository, which is exactly the claim that cannot be
 made today, and which the EU Cyber Resilience Act reporting obligations now expect.
+
+## Part 7: Implement One Control
+
+**Commit:** `162dd844` — `A5-Fix: Disable screenshots when sensitive_data is set in Agent`
+
+### What it closes
+
+- **Misuse Case 2**, "Read a Secret From the Screenshot"
+- **Threat model entry T1**, secrets reaching the model provider and local disk through screenshots
+- **Boundary crossing 6**, Agent to model provider, which previously redacted message text but sent
+  unredacted images across the same boundary
+
+### Before
+
+`browser_use/agent/service.py` had no connection between secret handling and vision. With
+`sensitive_data` set, `use_vision` stayed at its default of `True`, so every step attached a
+screenshot. The only redaction was textual, in `MessageManager._filter_sensitive_data`
+(`message_manager/service.py:577`). Tool setup at line 319 decided the screenshot *action*
+separately:
+
+```python
+# browser_use/agent/service.py:319, before
+exclude_actions = ['screenshot'] if use_vision != 'auto' else []
+self.tools = Tools(exclude_actions=exclude_actions, ...)
+```
+
+### After
+
+A new parameter at `browser_use/agent/service.py:170`:
+
+```python
+use_vision: bool | Literal['auto'] = True,
+allow_vision_with_sensitive_data: bool = False,
+```
+
+and the control at `browser_use/agent/service.py:310-320`, placed deliberately **before** the tool
+registry is built:
+
+```python
+# Screenshots are not redacted, so a secret typed into a page is readable in the image even
+# though it is masked in the message text. Turn vision off while sensitive_data is in use
+# unless the caller opts in. Done before the tools are built so the screenshot action is
+# excluded too, not just the automatically attached screenshots.
+if sensitive_data and use_vision is not False and not allow_vision_with_sensitive_data:
+    logger.warning(
+        'sensitive_data is set, so screenshots are disabled: secret values are masked in text but not in images. '
+        'Pass allow_vision_with_sensitive_data=True to override.'
+    )
+    use_vision = False
+```
+
+Position matters. `use_vision='auto'` leaves a `screenshot` action in the registry that the model can
+call on demand, so a control applied later would have closed the automatic channel and left the
+on-demand one open. Setting `use_vision = False` before line 319 closes both.
+
+### Verified behaviour
+
+| Configuration | use_vision | `screenshot` action available |
+|---|---|---|
+| no secrets, default | `True` | no |
+| **secrets, default** | **`False`** | no |
+| **secrets, `use_vision='auto'`** | **`False`** | **no** |
+| secrets, `allow_vision_with_sensitive_data=True` | `True` | no |
+| no secrets, `use_vision='auto'` | `'auto'` | yes |
+
+Only the two bold rows change; every other path behaves as before.
+
+### Tests
+
+```
+python -m pytest tests/ci/security tests/ci/test_screenshot_exclusion.py --ignore=tests/ci/security/test_mcp_allowed_domains.py
+→ 107 passed
+
+python -m pytest tests/ci -k "vision"
+→ 10 passed, 1242 deselected
+```
+
+`ruff check` and `ruff format` are clean. One test errors during setup,
+`test_mcp_allowed_domains.py::test_dispatch_passes_none_when_allowed_domains_omitted`, with
+`AttributeError: 'Server' object has no attribute 'add_request_handler'`. I confirmed it errors the
+same way with my change stashed, so it is an `mcp` package version mismatch, not a regression.
+
+### What it does not fix
+
+- **It redacts nothing.** It removes a channel. If a developer opts in with
+  `allow_vision_with_sensitive_data=True`, the leak returns in full.
+- **It does not clean the other direction.** Once the model has produced text containing a secret,
+  that text still flows into the history, the saved conversation file and `final_result()`. The
+  filter remains one-directional.
+- **It does nothing for secrets a page reveals on its own**, for instance a page that displays an
+  account number the agent never typed. Only values passed through `sensitive_data` are considered.
+- **It costs capability.** Agents handling secrets now run without vision, which makes some
+  pages harder to work with. That is the trade I chose, and the opt-in flag exists for the
+  developers who disagree.

@@ -146,3 +146,46 @@ The test asserts both halves, so a fix cannot pass by simply refusing the patter
 @pytest.mark.parametrize('url', ['https://google.com/', 'https://www.google.com/', 'https://mail.google.com/inbox'])
 def test_isUrlAllowed_whenHostIsTheDomainOrASubdomain_returnsTrue(self, url):
     assert watchdog_allowing('*google.com')._is_url_allowed(url) is True
+
+### Green
+
+**Commit:** `06bf61b1` — `A7-Green: Fix allowed_domains host glob matching across domain boundary`
+**Change:** 8 lines added to `browser_use/browser/watchdogs/security_watchdog.py`, nothing removed.
+
+The existing code had three glob branches: `*.example.com` anchored at a domain boundary,
+`something/*` matched against the whole URL, and everything else handed to `fnmatch`. A host glob
+like `*google.com` fell into that last branch, which is why it matched any name ending in those
+letters. The fix gives it its own branch, reusing the boundary rule the `*.` form already used:
+
+```python
+elif pattern.startswith('*') and len(pattern) > 1 and '://' not in pattern:
+    # Host glob like *google.com. Anchor it at a domain boundary, otherwise fnmatch
+    # also matches evilgoogle.com, which is a different registrable domain.
+    domain_part = pattern[1:]
+    if host == domain_part or host.endswith('.' + domain_part):
+        # Only match http/https URLs for domain-only patterns
+        if scheme in ['http', 'https']:
+            return True
+```
+
+Three conditions keep the change small and contained:
+
+- `pattern.startswith('*')` — a star in the middle, like `goo*le.com`, keeps its old `fnmatch`
+  behaviour. I had this wrong on the first attempt and the condition caught patterns it shouldn't.
+- `len(pattern) > 1` — the bare `*` pattern means "allow everything" and is used by existing tests,
+  so it still falls through to `fnmatch`.
+- `'://' not in pattern` — full-URL patterns such as `https://*.example.com` are untouched.
+
+**Result:**
+
+```
+tests/ci/security/test_domain_glob_boundary.py ......  8 passed in 3.94s
+
+tests/ci/security + all three characterization files
+161 passed in 33.68s
+```
+
+The three red failures are gone, and nothing else in the security suite moved. One file,
+`tests/ci/security/test_mcp_allowed_domains.py`, is excluded from that run: it errors during setup
+with `AttributeError: 'Server' object has no attribute 'add_request_handler'`, which is a version
+mismatch in the installed `mcp` package and fails identically on a clean checkout.

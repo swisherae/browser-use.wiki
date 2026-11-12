@@ -110,3 +110,39 @@ connects directly to the secret-leak work in the security assignment.
 - **Failure path:** a corrupt string index is skipped rather than raising `IndexError`, and an
   unpaired trailing attribute name is dropped by the pairwise walk.
 
+## Part 3: Red, Green, Refactor On A Real Defect
+
+### The defect
+
+`allowed_domains` accepts host globs. A pattern like `*google.com` is passed straight to
+`fnmatch` against the hostname in `SecurityWatchdog._is_url_match`
+(`browser_use/browser/watchdogs/security_watchdog.py:252`), so it matches any host whose name
+*ends with those letters*, including `evilgoogle.com`. An attacker only has to register a domain
+ending in the allowed string.
+
+This is reported upstream in **PR #6070**, open since 2026-10-15, rated high with CWE-155:
+`https://github.com/browser-use/browser-use/pull/6070`
+
+I reproduced it before writing anything:
+
+```
+True   https://www.google.com/
+True   https://google.com/
+True   https://evilgoogle.com/      <- bypass
+True   https://nonegoogle.com/x?a=1 <- bypass
+False  https://google.com.attacker.net/
+```
+
+Note the last line: prefixing the allowed name is already blocked. Only the suffix case is wrong.
+
+### Red
+
+**Commit:** `4a246808` — `A7-Red: Failing test for allowed_domains glob matching across domain boundary`
+**File:** `tests/ci/security/test_domain_glob_boundary.py`
+
+The test asserts both halves, so a fix cannot pass by simply refusing the pattern:
+
+```python
+@pytest.mark.parametrize('url', ['https://google.com/', 'https://www.google.com/', 'https://mail.google.com/inbox'])
+def test_isUrlAllowed_whenHostIsTheDomainOrASubdomain_returnsTrue(self, url):
+    assert watchdog_allowing('*google.com')._is_url_allowed(url) is True

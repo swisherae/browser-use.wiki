@@ -43,3 +43,70 @@ project's own suite, in the file I was about to add tests to.
 
 So I treated coverage as a map of *where nobody has looked*, not as a quality score, and picked my
 three characterization targets from the modules the report showed at or near zero.
+## Part 2: Characterize What Exists
+
+**Commit:** `57aaceff` — `A7-Tests: Characterize clickable element detection, watchdog wiring and snapshot parsing`
+**54 tests, all passing.** No production code was changed to make any of them reachable.
+
+I picked by asking what the agent cannot work without: what it may **click**, how its components
+get **wired together**, and what it **sees**. All three had zero tests.
+
+### 1. `ClickableElementDetector.is_interactive` — what the agent may click
+
+`browser_use/dom/serializer/clickable_elements.py`, 246 lines, 27 tests.
+Every click and keystroke depends on this returning True for the right elements.
+
+- **Normal:** `<button>` is interactive, a plain `<div>` is not, every `<a>` counts even without `href`.
+- **Boundary:** an iframe must be **strictly larger** than 100x100, so exactly 100x100 is not
+  interactive. The icon band is 10 to 50 inclusive, so a 51px icon falls out of it. A label finds a
+  wrapped input two levels deep but **not** three, because the descendant search stops at depth two.
+- **Failure path:** text nodes exit before any heuristic runs; `<html>` and `<body>` are always
+  excluded.
+
+Two behaviours surprised me enough to name them in the tests:
+
+```python
+def test_isInteractive_whenAxDisabled_returnsFalseEvenForButton(self):
+    node = make_node('button', ax_properties=[EnhancedAXProperty(name='disabled', value=True)])
+    assert ClickableElementDetector.is_interactive(node) is False
+
+def test_isInteractive_whenAxCheckedPropertyPresentButFalse_returnsTrue(self):
+    """Surprising but current: presence of 'checked' counts, its value is not read."""
+    node = make_node('div', ax_properties=[EnhancedAXProperty(name='checked', value=False)])
+    assert ClickableElementDetector.is_interactive(node) is True
+```
+
+The accessibility check runs *before* the tag check, so a disabled button is not clickable, while a
+div merely carrying `aria-checked="false"` is.
+
+### 2. `BaseWatchdog.attach_handler_to_session` — how components get wired
+
+`browser_use/browser/watchdog_base.py`, 321 lines, 7 tests.
+Every watchdog in the project reaches the event bus through this one static method.
+
+- **Normal:** a correctly named handler registers without error.
+- **Boundary:** the circuit breaker skips handlers while CDP is disconnected, but **lifecycle events
+  are exempt**, so `BrowserErrorEvent` still runs on a dead connection and `PlainTestEvent` does not.
+- **Failure path:** the naming convention is enforced by assertions, so `handle_PlainTestEvent`,
+  `on_SomethingElse` and a callable object with no `__name__` are all rejected.
+
+These use a real `BrowserSession` that is never started, which is exactly the disconnected state the
+circuit breaker guards, so no mocking was needed. One test documents a sharp edge: after a handler
+is skipped, asking for results raises `ValueError: Expected at least one handler to return a
+non-None result` rather than returning an empty list. The skip is silent at dispatch and loud at the
+result.
+
+### 3. `_is_sensitive_input` and friends — what the agent sees
+
+`browser_use/dom/enhanced_snapshot.py`, 219 lines, 20 tests.
+This decides whether an input's live value is withheld so it cannot reach logs or the model, which
+connects directly to the secret-leak work in the security assignment.
+
+- **Normal:** `type=password`, `type=file`, `type=hidden`, `autocomplete=cc-number` and
+  `autocomplete=one-time-code` are sensitive; `type=text` and `autocomplete=email` are not.
+- **Boundary:** an out-of-range snapshot index returns False; every name/value pair in a row is
+  examined, not just the first; attribute names and values are lowercased, so markup casing
+  does not matter.
+- **Failure path:** a corrupt string index is skipped rather than raising `IndexError`, and an
+  unpaired trailing attribute name is dropped by the pairwise walk.
+

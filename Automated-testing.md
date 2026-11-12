@@ -233,3 +233,38 @@ anchoring for free instead of re-deriving it.
 stop re-implementing the browser's host parsing in Python and decide at the point the request is
 made. That is a redesign, not a refactor, and it would change behaviour, so it does not belong in a
 commit whose contract is that the tests stay untouched.
+
+## Part 4: What The Code Told You
+
+### What fought me
+
+**1. The event bus made the asynchronous parts easy, and the constructor made them hard.**
+`BaseWatchdog.attach_handler_to_session` turned out to be testable without a browser, because a
+`BrowserSession` can be constructed and never started, which is exactly the disconnected state the
+circuit breaker guards. That is low coupling working: the watchdog talks to the session through an
+event bus, so I could observe behaviour by dispatching events rather than by driving Chrome.
+
+The opposite was true of the session itself. `BrowserSession.__init__` registers eight event
+handlers (`session.py:716-724`), so merely constructing one wires it into a bus. My first test file
+hung for ten minutes because the fixture never tore that down. The fix was to adopt the teardown the
+rest of the suite uses, `await session.kill()`, which I found by reading other tests rather than
+from any API documentation.
+
+- **Principle violated:** constructors should not do real work. Wiring is work, and it is work with
+  a lifetime.
+- **What I would introduce:** an explicit `attach()` step separate from construction, so a session
+  object can exist without subscribing to anything. The watchdogs already work this way via
+  `attach_to_session()`; the session does not follow its own pattern.
+
+**2. Detection logic is reachable, but only because it is accidentally pure.**
+`ClickableElementDetector.is_interactive` takes a node and returns a bool, so 27 tests needed no
+browser at all. Nothing in the design *guarantees* that, though: it reads
+`node.snapshot_node.bounds`, `node.ax_node.properties` and `node.attributes`, so it depends on the
+shape of three nested CDP-derived structures. My test factory had to construct all of them to vary
+one field.
+
+- **Principle:** Low Coupling, partially honoured. The function does not depend on the browser, but
+  it does depend on the full shape of the snapshot model.
+- **What I would introduce:** a small value type for "the things that decide interactivity" (tag,
+  role, attributes, bounds, cursor), built once by the snapshot layer. The detector would then
+  depend on five fields rather than on three object graphs.

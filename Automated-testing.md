@@ -189,3 +189,47 @@ The three red failures are gone, and nothing else in the security suite moved. O
 `tests/ci/security/test_mcp_allowed_domains.py`, is excluded from that run: it errors during setup
 with `AttributeError: 'Server' object has no attribute 'add_request_handler'`, which is a version
 mismatch in the installed `mcp` package and fails identically on a clean checkout.
+
+### Refactor
+
+**Commit:** `67b3e09d` — `A7-Refactor: Clean up SecurityWatchdog glob matching`
+**Change:** 19 lines added, 12 removed, in `security_watchdog.py`. **No test file was touched**, and
+the same 161 tests pass.
+
+A refactor was warranted, and my own Green commit is what created the need. Fixing the bug left the
+domain-boundary rule written out twice in `_is_url_match`, once for `*.google.com` and once for
+`*google.com`:
+
+```python
+domain_part = pattern[2:]
+if host == domain_part or host.endswith('.' + domain_part):
+    if scheme in ['http', 'https']:
+        return True
+```
+
+That is the same mistake in miniature that produced this bug class in the first place: one rule
+expressed in more than one place, so the places drift. I extracted it:
+
+```python
+@staticmethod
+def _host_is_within_domain(host: str, domain: str, scheme: str) -> bool:
+    """True when host is `domain` itself or a subdomain of it, for http/https only.
+
+    Single definition of the domain-boundary rule, so every glob form in _is_url_match
+    anchors identically. Matching a bare suffix is what let `*google.com` accept
+    `evilgoogle.com`.
+    """
+    if host != domain and not host.endswith('.' + domain):
+        return False
+    # Only match http/https URLs for domain-only patterns
+    return scheme in ['http', 'https']
+```
+
+Both glob branches now call it, so `_is_url_match` reads as a list of pattern *shapes*, with the
+boundary rule stated once. A future glob form, and the history here says there will be one, gets the
+anchoring for free instead of re-deriving it.
+
+**What I deliberately did not do.** The deeper fix is the one named in my security threat model:
+stop re-implementing the browser's host parsing in Python and decide at the point the request is
+made. That is a redesign, not a refactor, and it would change behaviour, so it does not belong in a
+commit whose contract is that the tests stay untouched.

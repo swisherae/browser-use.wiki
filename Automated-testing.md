@@ -268,3 +268,90 @@ one field.
 - **What I would introduce:** a small value type for "the things that decide interactivity" (tag,
   role, attributes, bounds, cursor), built once by the snapshot layer. The detector would then
   depend on five fields rather than on three object graphs.
+
+## Part 5: Write It Up
+
+### What testing this code told me about how the project is built
+
+The project is built around an event bus, and that choice showed up directly in how testable things
+were. Anything that communicates by dispatching events was reachable without a browser: I tested the
+watchdog circuit breaker using a real `BrowserSession` that was never started, because "not started"
+is exactly the disconnected state it guards. Anything that communicates by holding an object was
+harder. `BrowserSession.__init__` wires eight handlers onto the bus (`session.py:716-724`), so
+constructing one has a lifetime and a teardown, and my first test file hung for ten minutes until I
+copied `await session.kill()` from another test.
+
+The second thing it told me is that this codebase stores its rules as long chains of conditions
+rather than as named concepts. `is_interactive` is fifteen early returns whose *order* is the
+specification: the accessibility check runs before the tag check, so a disabled button is not
+clickable. No name says that. The only way to learn it was to write a test and watch which branch
+won.
+
+### The defect, how I found it, and the smallest fix
+
+`allowed_domains` accepts host globs, and a pattern like `*google.com` was handed to `fnmatch`
+against the hostname, so it also matched `evilgoogle.com`. I did not find it by reading: I found it
+in the issue tracker, in open PR #6070 filed 2026-10-15, and then reproduced it in five lines
+against a real `SecurityWatchdog`.
+
+The smallest fix was eight lines: give that pattern shape its own branch and anchor it at a domain
+boundary, reusing the rule `*.google.com` already used. Three conditions keep it contained, and one
+of them exists because my first attempt was wrong: without `pattern.startswith('*')`, the new branch
+also swallowed patterns with a star in the middle, like `goo*le.com`.
+
+### Where the assistant helped, and where it misled me
+
+It helped most at the boring, wide tasks: cross-referencing every module against every test file to
+find which central code had no tests at all, and reproducing the glob bug quickly once I pointed it
+at the right function.
+
+It misled me three times, and all three were the same kind of error, confident output that had never
+been run:
+
+1. **It invented an API.** My first watchdog test asserted on `event.event_results()`. No such method
+   exists; the real ones are `event_result()` and `event_results_list()`, and the second is a
+   coroutine that must be awaited. The test failed, then failed again after a half-fix, before I
+   read the actual class.
+2. **It wrote a fix whose condition was too loose**, catching patterns with a star in the middle that
+   it had no business rewriting. That one would have passed my tests, because my tests did not cover
+   `goo*le.com`.
+3. **It claimed two files had been written that did not exist**, in the previous assignment, and I
+   only discovered it when `git status` showed nothing to commit.
+
+The subtler trap is the one the brief warns about: **every one of my 54 characterization tests passed
+the first time they ran.** For characterization that is correct, since the job is to describe current
+behaviour. But it is indistinguishable, from the outside, from 54 tests that assert nothing useful.
+The only proof that this suite can actually fail is the red commit, where three tests failed for a
+reason I could point at.
+
+### The component I would least like to change without tests
+
+`BrowserSession` in `browser_use/browser/session.py`. It is the largest class in the project, it
+registers its own event handlers inside its constructor, and the *order* of that registration is
+load-bearing in a way nothing records: the session's navigate handler runs before the security
+watchdog's because of when each one is attached, which is the root of the allow-list ordering gap I
+documented in the security assignment. A change that merely moved a line in `attach_all_watchdogs`
+could alter security behaviour with no test anywhere objecting. Everything downstream, every action
+and every watchdog, depends on that object behaving as it did yesterday.
+
+## Testing Evolution
+
+The brief lists this section without defining it, so I am reading it as the trajectory: where this
+project's testing was, what I added, and what should come next.
+
+**Where it was.** 122 test files under `tests/` and no coverage tooling at all, no `pytest-cov` in
+`pyproject.toml` and no coverage step in CI. Tests are run per-file in a matrix, and `addopts`
+contains `-x`, so a local run stops at the first failure. The suite leans heavily on real browsers,
+which makes it realistic and slow: a full run here took 12 minutes and 30 of its failures were
+environmental rather than real.
+
+**What I added.** 62 tests in four files. Three characterize behaviour that had none, chosen for
+centrality rather than ease: what the agent may click, how watchdogs get wired, and which inputs are
+treated as sensitive. The fourth reproduces a real reported defect and now guards against its return,
+asserting both the bypasses that must be blocked and the legitimate matches that must keep working.
+
+**What should come next.** Branch coverage rather than line coverage, because the code's hard parts
+are precedence chains that line coverage flatters. A second set of characterization tests for
+`BrowserSession`'s handler registration order, which is currently specified only by the sequence of
+two method calls. And, for the glob family specifically, a table-driven test over pattern shapes, so
+the next bypass is a new row rather than a new advisory.
